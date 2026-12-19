@@ -15,6 +15,7 @@ function similar(a,b){
  let x=words(a),y=words(b),shared=[...x].filter(t=>y.has(t)),n=shared.length
  return n>=2 && shared.some(t=>!generic.has(t)) && n/Math.min(x.size,y.size)>=.6
 }
+function related(a,b){let x=words(a),y=words(b);return [...x].some(t=>!generic.has(t)&&y.has(t))}
 function group(note){return {id:state.next++,notes:[note],impact:3,effort:2,shipped:''}}
 function add(lines){for(const note of lines){let g=state.groups.find(g=>!g.shipped&&similar(g.notes[0],note));if(g)g.notes.push(note);else state.groups.push(group(note))}}
 function demo(){state={groups:[],next:1,demo:true};add(example);state.groups[0].impact=5;state.groups[1].impact=4;state.groups[3].effort=4}
@@ -36,6 +37,8 @@ function render(){
  let fields=['impact','effort'].map(k=>'<label>'+k[0].toUpperCase()+k.slice(1)+'<select id="'+k+'">'+[1,2,3,4,5].map(n=>'<option value="'+n+'" '+(n===g[k]?'selected':'')+'>'+n+' · '+['Low','Small','Medium','High','Very high'][n-1]+'</option>').join('')+'</select></label>').join('')
  html+='<article id=detail tabindex="-1"><div class=tag>'+(done?'Shipped · '+g.shipped.slice(0,10):'Priority #'+(list.indexOf(g)+1))+'</div><h2>'+esc(g.notes[0])+'</h2><div class=formula>'+g.notes.length+' × '+g.impact+' ÷ '+g.effort+' = <b>'+fmt(score(g))+'</b><br><small>Reports × impact ÷ effort. Earlier issues win ties.</small></div>'+(done?'':'<div class=fields>'+fields+'</div>')+'<h3>Original feedback</h3>'
  html+=g.notes.map((n,i)=>'<div class=quote><div class=line><small>Report '+(i+1)+'</small>'+(!done&&g.notes.length>1?'<button data-act="split" data-id="'+i+'">Split out</button>':'')+'</div><p>'+esc(n)+'</p></div>').join('')
+ let near=done?[]:list.filter(x=>x!==g&&related(g.notes[0],x.notes[0]))
+ if(near.length)html+='<h3>Looks related</h3>'+near.map(x=>'<div class=quote><div class=line><p>'+esc(x.notes[0])+'</p><button data-act="join" data-id="'+x.id+'">Merge</button></div></div>').join('')
  if(!done&&list.length>1)html+='<select id=merge aria-label="Merge with another issue"><option value="">Merge with another issue…</option>'+list.filter(x=>x!==g).map(x=>'<option value="'+x.id+'">'+esc(x.notes[0].slice(0,48))+'</option>').join('')+'</select>'
  $('board').innerHTML=html+'<div class=actions><button class=primary data-act="ship">'+(done?'Reopen issue':'✓ Mark shipped')+'</button><button data-act="delete">Delete issue</button></div></article></div>'
 }
@@ -48,6 +51,7 @@ $('board').onclick=e=>{
  else if(a==='open'||a==='done'){done=a==='done';sel=null}
  else if(a==='ship'){remember();g.shipped=done?'':new Date().toISOString()}
  else if(a==='delete'&&confirm('Delete this issue and its reports?')){remember();state.groups=state.groups.filter(x=>x!==g)}
+ else if(a==='join'){remember();g.notes.push(...state.groups.find(x=>x.id===id).notes);state.groups=state.groups.filter(x=>x.id!==id)}
  else if(a==='split'){remember();state.groups.push(group(g.notes.splice(id,1)[0]))}
  render();if(a==='select'&&innerWidth<=770)$('detail').focus()
 }
