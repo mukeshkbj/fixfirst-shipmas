@@ -3,15 +3,17 @@ const $=id=>document.getElementById(id), esc=s=>String(s).replaceAll('&','&amp;'
 const example=['CSV export fails on mobile','Mobile CSV download is broken','Cannot export CSV on my phone','Password reset email never arrives','No reset email for my password','Search loses filters after refresh','Please add dark mode']
 let state={groups:[],demo:true,next:1},sel,done=false,undo=null
 const key='fixfirst-v1'
+const generic=new Set(['broken','absent','mobile','button','page','app','error','issue','bug'])
+const lines=()=>$('notes').value.split(/\r\n|[\n\r\u2028\u2029]/).map(s=>s.trim()).filter(Boolean)
 function words(s){
- let clean=s.toLowerCase().replace(/sign[ -]?in|log[ -]?in/g,'login').replace(/not working|doesn.t work|won.t work/g,'broken')
+ let clean=s.toLowerCase().replace(/sign[ -]?in|log[ -]?in/g,'login').replace(/not working|doesn.t work|won.t work|does nothing|do nothing|nothing happens|crash\w*/g,'broken')
  let tokens=clean.match(/[\p{L}\p{N}]+/gu)||[]
- return new Set(tokens.filter(t=>!('a an and for on the is i to of my please after with when in at it does can you this would like'.split(' ').includes(t))).map(t=>({download:'export',phone:'mobile',iphone:'mobile',android:'mobile',fails:'broken',failed:'broken',cannot:'broken',crashes:'broken',emails:'email',filters:'filter',missing:'absent',never:'absent',no:'absent'})[t]||t))
+ return new Set(tokens.filter(t=>!('a an and for on the is i to of my please after with when in at it does can you this would like'.split(' ').includes(t))).map(t=>({download:'export',phone:'mobile',iphone:'mobile',android:'mobile',fails:'broken',failed:'broken',cannot:'broken',crashes:'broken',emails:'email',filters:'filter',missing:'absent',never:'absent',no:'absent'})[t]||t).map(t=>t.length>5&&t.endsWith('ing')?t.slice(0,-3):t.length>3&&t.endsWith('s')&&!t.endsWith('ss')?t.slice(0,-1):t))
 }
 function similar(a,b){
  if(a.toLowerCase()===b.toLowerCase())return true
- let x=words(a),y=words(b),n=[...x].filter(t=>y.has(t)).length
- return n>=2 && n/(x.size+y.size-n)>=.6
+ let x=words(a),y=words(b),shared=[...x].filter(t=>y.has(t)),n=shared.length
+ return n>=2 && shared.some(t=>!generic.has(t)) && n/Math.min(x.size,y.size)>=.6
 }
 function group(note){return {id:state.next++,notes:[note],impact:3,effort:2,shipped:''}}
 function add(lines){for(const note of lines){let g=state.groups.find(g=>!g.shipped&&similar(g.notes[0],note));if(g)g.notes.push(note);else state.groups.push(group(note))}}
@@ -58,10 +60,11 @@ $('board').onchange=e=>{
 }
 $('add').onclick=()=>{$('error').textContent='';$('help').textContent=state.demo?'Your notes will replace the example.':'New notes will join your open issues.';$('box').showModal();$('notes').focus()}
 $('cancel').onclick=()=>$('box').close()
+$('notes').oninput=()=>{let n=lines().length;$('rank').textContent=n?'Rank '+n+' report'+(n===1?'':'s'):'Rank feedback'}
 $('form').onsubmit=e=>{
- e.preventDefault();let lines=$('notes').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
- if(!lines.length||lines.length+(state.demo?0:state.groups.flatMap(x=>x.notes).length)>250){$('error').textContent='Enter at least one note and keep the workspace under 251 reports.';return}
- remember();if(state.demo)state={groups:[],next:1,demo:false};add(lines);done=false;sel=null;$('notes').value='';$('box').close();render()
+ e.preventDefault();let notes=lines()
+ if(!notes.length||notes.length+(state.demo?0:state.groups.flatMap(x=>x.notes).length)>250){$('error').textContent='Enter at least one note and keep the workspace under 251 reports.';return}
+ remember();if(state.demo)state={groups:[],next:1,demo:false};add(notes);done=false;sel=null;$('notes').value='';$('notes').oninput();$('box').close();render()
 }
 $('reset').onclick=()=>{if(confirm('Clear all local reports and undo history?')){state={groups:[],next:1,demo:false};undo=null;sel=null;done=false;render()}}
 $('sample').onclick=()=>{if(!state.groups.length||confirm('Replace your notes with the example? Export first to keep a copy.')){remember();demo();done=false;sel=null;render()}}
